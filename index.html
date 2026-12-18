@@ -1,0 +1,1293 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>엘리멘탈 나이트 - 마을과 대장간</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+        .font-game { font-family: 'Jua', sans-serif; }
+        .card-glow:hover { box-shadow: 0 0 20px rgba(56, 189, 248, 0.35); }
+        .touch-btn {
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 1rem;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+        }
+    </style>
+</head>
+<body class="p-3 sm:p-5">
+
+    <!-- 토스트 메시지 -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[100] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- 로그인 모달 -->
+    <div id="login-modal" class="fixed inset-0 z-[90] bg-slate-950/95 flex items-center justify-center p-4">
+        <div class="bg-slate-800 border-2 border-amber-400/60 rounded-3xl p-6 sm:p-8 max-w-sm w-full shadow-2xl space-y-5 text-center">
+            <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-3xl shadow-lg">⚔️</div>
+            <div>
+                <h2 class="font-game text-3xl text-amber-300">엘리멘탈 나이트</h2>
+                <p class="text-xs text-slate-300 mt-1">모험을 시작할 계정을 입력해줘!</p>
+            </div>
+            <div class="space-y-3 text-left">
+                <div>
+                    <label class="text-xs font-bold text-slate-300 ml-1">아이디 (닉네임)</label>
+                    <input id="login-id" type="text" placeholder="예: 용사철수" maxlength="16" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-slate-300 ml-1">비밀번호</label>
+                    <input id="login-pw" type="password" placeholder="비밀번호 입력" maxlength="20" class="w-full mt-1 px-4 py-2.5 rounded-xl bg-slate-900 border border-slate-600 text-white text-sm focus:outline-none focus:border-amber-400">
+                </div>
+            </div>
+            <button onclick="handleLogin()" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-game text-xl shadow-lg transition active:scale-95">
+                로그인 / 자동 가입
+            </button>
+            <p class="text-[11px] text-slate-400">처음 입력한 아이디는 자동으로 회원가입돼!</p>
+        </div>
+    </div>
+
+    <!-- 메인 컨테이너 -->
+    <div class="max-w-6xl mx-auto space-y-4">
+        
+        <!-- 상단 헤더 & 재화 -->
+        <header class="bg-slate-800/90 border border-slate-700 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-2xl shadow-lg">⚔️</div>
+                <div>
+                    <h1 class="font-game text-2xl sm:text-3xl text-amber-300 tracking-wide">엘리멘탈 나이트</h1>
+                    <p class="text-xs text-slate-400">빛·물·불의 조각으로 10단계 전설 장비를 맞춰봐!</p>
+                </div>
+            </div>
+
+            <!-- 조각 재화 표시 -->
+            <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+                <div class="flex items-center gap-1.5 bg-slate-900/90 border border-amber-500/40 px-3 py-1.5 rounded-xl">
+                    <span class="text-lg">✨</span>
+                    <span class="text-xs text-amber-200">빛의 조각</span>
+                    <span id="shard-light" class="font-bold text-amber-300">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-900/90 border border-sky-500/40 px-3 py-1.5 rounded-xl">
+                    <span class="text-lg">💧</span>
+                    <span class="text-xs text-sky-200">물의 조각</span>
+                    <span id="shard-water" class="font-bold text-sky-300">0</span>
+                </div>
+                <div class="flex items-center gap-1.5 bg-slate-900/90 border border-rose-500/40 px-3 py-1.5 rounded-xl">
+                    <span class="text-lg">🔥</span>
+                    <span class="text-xs text-rose-200">불의 조각</span>
+                    <span id="shard-fire" class="font-bold text-rose-300">0</span>
+                </div>
+                <button onclick="handleLogout()" class="text-xs px-3 py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold transition">
+                    <span id="current-user-label">용사</span> · 로그아웃
+                </button>
+            </div>
+        </header>
+
+        <!-- 캐릭터 프리뷰 & 세트 효과 -->
+        <section class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5 shadow-xl grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <!-- 장착 아바타 -->
+            <div class="lg:col-span-4 flex items-center justify-center gap-4 bg-slate-900/70 rounded-2xl p-4 border border-slate-700/80">
+                <div id="preview-helmet" class="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center"></div>
+                <div id="preview-sword" class="w-20 h-24 sm:w-24 sm:h-28 flex items-center justify-center"></div>
+            </div>
+
+            <!-- 스탯 & 레벨 -->
+            <div class="lg:col-span-4 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="font-game text-xl text-white">Lv.<span id="hero-level">1</span> 용사</span>
+                    <span class="text-xs text-slate-400">EXP <span id="hero-exp">0</span> / <span id="hero-exp-max">50</span></span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-700">
+                    <div id="hero-exp-bar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/80">
+                        <div class="text-[11px] text-slate-400">장착 갑옷 (HP)</div>
+                        <div id="stat-armor-name" class="text-xs font-bold text-emerald-300 truncate">초보자의 갑옷</div>
+                        <div class="text-sm font-black text-emerald-400">❤️ +<span id="stat-hp">5</span></div>
+                    </div>
+                    <div class="bg-slate-900/80 rounded-xl p-2.5 border border-slate-700/80">
+                        <div class="text-[11px] text-slate-400">장착 검 (공격력)</div>
+                        <div id="stat-sword-name" class="text-xs font-bold text-amber-300 truncate">낡은 철검</div>
+                        <div class="text-sm font-black text-amber-400">⚔️ +<span id="stat-atk">5</span></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 세트 효과 배지 -->
+            <div class="lg:col-span-4 bg-gradient-to-br from-indigo-950/90 to-slate-900/90 border border-indigo-500/40 rounded-2xl p-3.5 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span id="set-name" class="font-game text-lg text-indigo-300">초보자 세트</span>
+                    <span id="set-status" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold">활성화</span>
+                </div>
+                <div class="text-xs space-y-1">
+                    <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-700/60">
+                        <span class="text-amber-300 font-bold">[1번키] <span id="set-skill-1">힘껏 휘두르기</span></span>
+                        <p id="set-skill-1-desc" class="text-[11px] text-slate-300 mt-0.5">전방 적에게 기본 공격의 150% 피해</p>
+                    </div>
+                    <div class="bg-slate-900/70 rounded-lg p-2 border border-slate-700/60">
+                        <span class="text-sky-300 font-bold">[2번키] <span id="set-skill-2">빠른 발걸음</span></span>
+                        <p id="set-skill-2-desc" class="text-[11px] text-slate-300 mt-0.5">3초 동안 이동속도 +30%</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 탭 메뉴 -->
+        <nav class="flex gap-2 bg-slate-800/80 p-1.5 rounded-2xl border border-slate-700">
+            <button onclick="switchTab('village')" id="tab-village" class="flex-1 py-2.5 rounded-xl font-game text-lg transition bg-sky-600 text-white shadow">🏘️ 마을 & 사냥터</button>
+            <button onclick="switchTab('shop')" id="tab-shop" class="flex-1 py-2.5 rounded-xl font-game text-lg transition text-slate-300 hover:bg-slate-700/70">🔨 대장간 상점</button>
+        </nav>
+
+        <!-- 마을 & 퀘스트 섹션 -->
+        <main id="view-village" class="space-y-4">
+            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                    <div>
+                        <h2 class="font-game text-2xl text-sky-300">사냥터 & 퀘스트 게시판</h2>
+                        <p class="text-xs text-slate-400">레벨이 오를 때마다 새로운 퀘스트가 열려! (10Lv마다 거대 보스 출현)</p>
+                    </div>
+                    <button onclick="resetSave()" class="text-[11px] text-slate-400 hover:text-rose-300 underline self-start sm:self-center">데이터 초기화</button>
+                </div>
+                <div id="quest-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+        </main>
+
+        <!-- 대장간 상점 섹션 -->
+        <main id="view-shop" class="hidden space-y-4">
+            <div class="bg-slate-800/80 border border-slate-700 rounded-2xl p-4 sm:p-5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="font-game text-2xl text-amber-300">전설의 대장간</h2>
+                        <p class="text-xs text-slate-400">모은 빛·물·불의 조각으로 1~10단계 갑옷과 검을 제작해!</p>
+                    </div>
+                    <div class="flex gap-2 bg-slate-900/80 p-1 rounded-xl border border-slate-700">
+                        <button onclick="switchShopCategory('armor')" id="shop-cat-armor" class="px-4 py-1.5 rounded-lg text-sm font-bold bg-emerald-600 text-white">🛡️ 갑옷 (HP)</button>
+                        <button onclick="switchShopCategory('sword')" id="shop-cat-sword" class="px-4 py-1.5 rounded-lg text-sm font-bold text-slate-300 hover:bg-slate-800">⚔️ 검 (공격력)</button>
+                    </div>
+                </div>
+                <div id="shop-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 실시간 전투 사냥터 모달 -->
+    <div id="battle-modal" class="fixed inset-0 z-50 bg-slate-950/95 hidden flex-col p-2 sm:p-4">
+        <div class="max-w-5xl w-full mx-auto flex flex-col h-full gap-2">
+            <!-- 상단 HUD & 우측 상단 나가기 버튼 -->
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-3 flex-1 min-w-[200px]">
+                    <div class="text-center bg-slate-800 px-2.5 py-1 rounded-xl border border-slate-700">
+                        <div class="text-[10px] text-slate-400">WAVE</div>
+                        <div id="bt-wave" class="font-game text-lg text-amber-300 leading-none">1</div>
+                    </div>
+                    <div class="flex-1 max-w-xs space-y-1">
+                        <div class="flex justify-between text-xs font-bold">
+                            <span class="text-emerald-300">❤️ HP</span>
+                            <span id="bt-hp-text" class="text-white">5 / 5</span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+                            <div id="bt-hp-bar" class="h-full bg-emerald-500 transition-all duration-150" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 획득한 조각 표시 -->
+                <div id="bt-rewards" class="flex items-center gap-2 text-xs bg-slate-800/80 px-3 py-1.5 rounded-xl border border-slate-700">
+                    <span>✨ <b id="bt-r-light" class="text-amber-300">0</b></span>
+                    <span>💧 <b id="bt-r-water" class="text-sky-300">0</b></span>
+                    <span>🔥 <b id="bt-r-fire" class="text-rose-300">0</b></span>
+                    <span class="text-slate-400 ml-1">처치: <b id="bt-kills" class="text-white">0</b></span>
+                </div>
+
+                <!-- 우측 상단 나가기 버튼 -->
+                <button onclick="exitBattle()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-bold text-sm shadow-lg transition">
+                    보상 챙기고 나가기 ✕
+                </button>
+            </div>
+
+            <!-- 캔버스 영역 -->
+            <div class="relative flex-1 min-h-[260px] rounded-2xl overflow-hidden border-2 border-slate-700 shadow-2xl">
+                <canvas id="battle-canvas"></canvas>
+                <div id="battle-wave-banner" class="pointer-events-none absolute top-4 left-1/2 -translate-x-1/2 font-game text-2xl sm:text-3xl text-amber-300 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)] opacity-0 transition-opacity duration-300">
+                    WAVE 1
+                </div>
+            </div>
+
+            <!-- 하단 조작 버튼 (모바일 & PC 안내) -->
+            <div class="bg-slate-900/90 border border-slate-700 rounded-2xl p-2.5 flex items-center justify-between gap-2">
+                <!-- 방향키 -->
+                <div class="grid grid-cols-3 gap-1 w-36">
+                    <div></div>
+                    <button onmousedown="setKey('up',true)" onmouseup="setKey('up',false)" onmouseleave="setKey('up',false)" ontouchstart="setKey('up',true);event.preventDefault();" ontouchend="setKey('up',false)" class="touch-btn h-10 rounded-lg bg-slate-800 border border-slate-600 active:bg-slate-600 text-lg">⬆️</button>
+                    <div></div>
+                    <button onmousedown="setKey('left',true)" onmouseup="setKey('left',false)" onmouseleave="setKey('left',false)" ontouchstart="setKey('left',true);event.preventDefault();" ontouchend="setKey('left',false)" class="touch-btn h-10 rounded-lg bg-slate-800 border border-slate-600 active:bg-slate-600 text-lg">⬅️</button>
+                    <button onmousedown="setKey('down',true)" onmouseup="setKey('down',false)" onmouseleave="setKey('down',false)" ontouchstart="setKey('down',true);event.preventDefault();" ontouchend="setKey('down',false)" class="touch-btn h-10 rounded-lg bg-slate-800 border border-slate-600 active:bg-slate-600 text-lg">⬇️</button>
+                    <button onmousedown="setKey('right',true)" onmouseup="setKey('right',false)" onmouseleave="setKey('right',false)" ontouchstart="setKey('right',true);event.preventDefault();" ontouchend="setKey('right',false)" class="touch-btn h-10 rounded-lg bg-slate-800 border border-slate-600 active:bg-slate-600 text-lg">➡️</button>
+                </div>
+
+                <div class="hidden sm:block text-center text-[11px] text-slate-400">
+                    <div>PC: <b>방향키 / WASD</b> 이동 · <b>Space</b> 공격</div>
+                    <div><b>1번키</b> 고유 스킬 · <b>2번키</b> 추가 스킬</div>
+                </div>
+
+                <!-- 액션 버튼 -->
+                <div class="flex items-center gap-2">
+                    <button onclick="triggerBattleSkill1()" id="btn-skill-1" class="touch-btn px-3 sm:px-4 h-16 rounded-xl bg-amber-600 hover:bg-amber-500 active:scale-95 border border-amber-400 text-white font-bold text-xs sm:text-sm shadow flex flex-col items-center justify-center">
+                        <span>스킬1 (1)</span>
+                        <span id="cd-skill-1" class="text-[10px] text-amber-200">준비됨</span>
+                    </button>
+                    <button onclick="triggerBattleSkill2()" id="btn-skill-2" class="touch-btn px-3 sm:px-4 h-16 rounded-xl bg-sky-600 hover:bg-sky-500 active:scale-95 border border-sky-400 text-white font-bold text-xs sm:text-sm shadow flex flex-col items-center justify-center">
+                        <span>스킬2 (2)</span>
+                        <span id="cd-skill-2" class="text-[10px] text-sky-200">준비됨</span>
+                    </button>
+                    <button onclick="triggerBattleAttack()" class="touch-btn px-4 sm:px-6 h-16 rounded-xl bg-rose-600 hover:bg-rose-500 active:scale-95 border border-rose-400 text-white font-game text-lg shadow">
+                        공격
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 장비 / 세트 / 스킬 데이터 (정확한 표 수치 적용)
+        // ==========================================
+        const ARMOR_DATA = [
+            { tier: 1, name: "초보자의 갑옷", power: 5, cost: { light: 0, water: 0, fire: 0 } },
+            { tier: 2, name: "견습기사 갑옷", power: 10, cost: { light: 12, water: 8, fire: 8 } },
+            { tier: 3, name: "강철기사 갑옷", power: 17, cost: { light: 28, water: 20, fire: 20 } },
+            { tier: 4, name: "은빛기사 갑옷", power: 26, cost: { light: 52, water: 36, fire: 36 } },
+            { tier: 5, name: "황금기사 갑옷", power: 38, cost: { light: 84, water: 60, fire: 60 } },
+            { tier: 6, name: "왕실기사 갑옷", power: 52, cost: { light: 130, water: 96, fire: 96 } },
+            { tier: 7, name: "마력기사 갑옷", power: 70, cost: { light: 190, water: 144, fire: 144 } },
+            { tier: 8, name: "빙룡기사 갑옷", power: 95, cost: { light: 270, water: 210, fire: 210 } },
+            { tier: 9, name: "마왕기사 갑옷", power: 130, cost: { light: 380, water: 300, fire: 300 } },
+            { tier: 10, name: "천신기사 갑옷", power: 190, cost: { light: 560, water: 440, fire: 440 } }
+        ];
+
+        const SWORD_DATA = [
+            { tier: 1, name: "낡은 철검", power: 5, cost: { light: 0, water: 0, fire: 0 } },
+            { tier: 2, name: "견습자의 검", power: 10, cost: { light: 8, water: 8, fire: 12 } },
+            { tier: 3, name: "강철검", power: 18, cost: { light: 20, water: 20, fire: 28 } },
+            { tier: 4, name: "은빛검", power: 28, cost: { light: 36, water: 36, fire: 48 } },
+            { tier: 5, name: "황금검", power: 40, cost: { light: 60, water: 60, fire: 76 } },
+            { tier: 6, name: "왕의 검", power: 55, cost: { light: 96, water: 96, fire: 120 } },
+            { tier: 7, name: "마력검", power: 75, cost: { light: 140, water: 140, fire: 176 } },
+            { tier: 8, name: "빙결검", power: 100, cost: { light: 200, water: 210, fire: 240 } },
+            { tier: 9, name: "마왕검", power: 140, cost: { light: 290, water: 290, fire: 360 } },
+            { tier: 10, name: "천상의 성검", power: 200, cost: { light: 420, water: 420, fire: 520 } }
+        ];
+
+        const SET_DATA = [
+            { tier: 1, name: "초보자 세트", skill: "🥊 힘껏 휘두르기", desc: "전방 적에게 기본 공격의 150% 피해", extraSkill: "💨 빠른 발걸음", extraDesc: "3초 동안 이동속도 +30%" },
+            { tier: 2, name: "견습기사 세트", skill: "🛡️ 초보 방패", desc: "3초 동안 받는 피해 30% 감소", extraSkill: "🛡️ 수호자의 의지", extraDesc: "피해 50% 감소 버프 + HP 소량 회복" },
+            { tier: 3, name: "강철기사 세트", skill: "⚔️ 강철 일격", desc: "강하게 베어 200% 피해 + 적을 밀어냄", extraSkill: "⚔️ 강철 돌진", extraDesc: "적에게 돌진하며 180% 피해" },
+            { tier: 4, name: "은빛기사 세트", skill: "✨ 은빛 참격", desc: "검에서 빛의 칼날을 발사해 250% 피해", extraSkill: "🌙 은빛 섬광", extraDesc: "순간적으로 적 뒤로 이동해 220% 피해" },
+            { tier: 5, name: "황금기사 세트", skill: "👑 황금의 심판", desc: "주변 적에게 황금 검격을 내려 300% 피해", extraSkill: "💰 황금의 축복", extraDesc: "5초 동안 처치 시 추가 조각 획득" },
+            { tier: 6, name: "왕실기사 세트", skill: "👑⚔️ 왕의 명령", desc: "일정 시간 공격력 +50%, 방어력 +30%", extraSkill: "👑 왕의 방패", extraDesc: "5초 동안 모든 피해를 1회 무효화" },
+            { tier: 7, name: "마력기사 세트", skill: "🔮 마력 폭발", desc: "주변에 마법 폭발을 일으켜 350% 피해", extraSkill: "🔮 마력 흡수", extraDesc: "주변 200% 피해 + 자신의 HP 회복" },
+            { tier: 8, name: "빙룡기사 세트", skill: "❄️🐉 빙룡의 숨결", desc: "전방에 얼음 브레스 + 2초 빙결", extraSkill: "❄️ 빙결 폭풍", extraDesc: "주변 얼음 폭풍 250% 피해 + 빙결" },
+            { tier: 9, name: "마왕기사 세트", skill: "😈 마왕의 참격", desc: "거대한 검기 발사 500% 피해 + 화상", extraSkill: "🔥 지옥불 폭발", extraDesc: "주변 폭발 400% 피해 + 화상" },
+            { tier: 10, name: "천신기사 세트", skill: "⚡👼 천상의 심판", desc: "하늘에서 빛의 검 800% 전체 공격", extraSkill: "🌌 신의 강림", extraDesc: "5초 동안 공격력 2배 + 무적" }
+        ];
+
+        // ==========================================
+        // 2. 원본 디자인 유지 SVG 생성기 (xmlns 포함)
+        // ==========================================
+        function getHelmetSVG(tier) {
+            const baseFace = `
+                <rect x="28" y="42" width="44" height="38" rx="8" fill="#ffffff" stroke="#0f172a" stroke-width="5"/>
+                <rect x="38" y="54" width="6" height="14" rx="2" fill="#0f172a"/>
+                <rect x="56" y="54" width="6" height="14" rx="2" fill="#0f172a"/>
+            `;
+            let helm = '';
+            if (tier === 1) {
+                helm = '';
+            } else if (tier === 2) {
+                helm = `<path d="M24 50 C24 22, 76 22, 76 50 L72 52 L72 44 L28 44 L28 52 Z" fill="#94a3b8" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M50 22 L50 44" stroke="#0f172a" stroke-width="3.5"/>`;
+            } else if (tier === 3) {
+                helm = `<path d="M22 54 C22 20, 78 20, 78 54 L76 68 L70 68 L70 46 L30 46 L30 68 L24 68 Z" fill="#94a3b8" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M46 20 L54 20 L52 46 L48 46 Z" fill="#cbd5e1" stroke="#0f172a" stroke-width="3"/>`;
+            } else if (tier === 4) {
+                helm = `<path d="M22 54 C22 20, 78 20, 78 54 L76 70 L70 70 L70 46 L30 46 L30 70 L24 70 Z" fill="#64748b" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M24 44 L50 52 L76 44 L76 49 L50 58 L24 49 Z" fill="#facc15" stroke="#0f172a" stroke-width="2.5"/>`;
+            } else if (tier === 5) {
+                helm = `<path d="M22 54 C22 22, 78 22, 78 54 L76 70 L70 70 L70 46 L30 46 L30 70 L24 70 Z" fill="#475569" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M20 34 L34 42 L50 24 L66 42 L80 34 L76 50 L50 58 L24 50 Z" fill="#facc15" stroke="#0f172a" stroke-width="3"/>`;
+            } else if (tier === 6) {
+                helm = `<path d="M22 54 C22 22, 78 22, 78 54 L76 70 L70 70 L70 46 L30 46 L30 70 L24 70 Z" fill="#334155" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M24 42 L14 14 L34 32 Z" fill="#334155" stroke="#0f172a" stroke-width="3.5"/>
+                        <path d="M76 42 L86 14 L66 32 Z" fill="#334155" stroke="#0f172a" stroke-width="3.5"/>
+                        <path d="M24 46 L50 26 L76 46 L50 58 Z" fill="#fbbf24" stroke="#0f172a" stroke-width="3"/>`;
+            } else if (tier === 7) {
+                helm = `<path d="M20 56 C20 20, 80 20, 80 56 L76 72 L70 72 L70 46 L30 46 L30 72 L24 72 Z" fill="#3b0764" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M22 40 L10 12 L34 30 Z" fill="#4c1d95" stroke="#0f172a" stroke-width="3.5"/>
+                        <path d="M78 40 L90 12 L66 30 Z" fill="#4c1d95" stroke="#0f172a" stroke-width="3.5"/>
+                        <polygon points="50,30 58,42 50,54 42,42" fill="#c084fc" stroke="#0f172a" stroke-width="2.5"/>`;
+            } else if (tier === 8) {
+                helm = `<path d="M18 56 C18 18, 82 18, 82 56 L78 72 L70 72 L70 46 L30 46 L30 72 L22 72 Z" fill="#1e3a8a" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M22 40 L8 18 L34 32 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/>
+                        <path d="M78 40 L92 18 L66 32 Z" fill="#38bdf8" stroke="#0f172a" stroke-width="3"/>
+                        <polygon points="50,16 58,38 50,54 42,38" fill="#7dd3fc" stroke="#0f172a" stroke-width="2.5"/>`;
+            } else if (tier === 9) {
+                helm = `<path d="M18 56 C18 18, 82 18, 82 56 L78 74 L70 74 L70 46 L30 46 L30 74 L22 74 Z" fill="#1c1917" stroke="#0f172a" stroke-width="4"/>
+                        <path d="M22 42 L8 12 L34 32 Z" fill="#991b1b" stroke="#0f172a" stroke-width="3"/>
+                        <path d="M78 42 L92 12 L66 32 Z" fill="#991b1b" stroke="#0f172a" stroke-width="3"/>
+                        <polygon points="50,24 58,42 50,56 42,42" fill="#ef4444" stroke="#0f172a" stroke-width="2.5"/>`;
+            } else {
+                helm = `<ellipse cx="50" cy="14" rx="22" ry="6" fill="none" stroke="#fde047" stroke-width="4"/>
+                        <path d="M24 46 L4 18 L30 34 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="3"/>
+                        <path d="M76 46 L96 18 L70 34 Z" fill="#fef08a" stroke="#ca8a04" stroke-width="3"/>
+                        <path d="M22 52 C22 22, 78 22, 78 52 L76 74 L70 74 L70 46 L30 46 L30 74 L24 74 Z" fill="#f8fafc" stroke="#ca8a04" stroke-width="4"/>
+                        <polygon points="50,26 58,40 50,54 42,40" fill="#38bdf8" stroke="#0f172a" stroke-width="2.5"/>`;
+            }
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-full h-full drop-shadow">${baseFace}${helm}</svg>`;
+        }
+
+        function getSwordSVG(tier) {
+            const palettes = {
+                1: { blade: '#cbd5e1', edge: '#f1f5f9', guard: '#64748b', gem: '#fbbf24' },
+                2: { blade: '#94a3b8', edge: '#e2e8f0', guard: '#475569', gem: '#f59e0b' },
+                3: { blade: '#94a3b8', edge: '#f8fafc', guard: '#334155', gem: '#cbd5e1' },
+                4: { blade: '#e2e8f0', edge: '#ffffff', guard: '#eab308', gem: '#fef08a' },
+                5: { blade: '#fef08a', edge: '#ffffff', guard: '#ca8a04', gem: '#f59e0b' },
+                6: { blade: '#334155', edge: '#fbbf24', guard: '#eab308', gem: '#fef08a' },
+                7: { blade: '#7e22ce', edge: '#e9d5ff', guard: '#4c1d95', gem: '#d8b4fe' },
+                8: { blade: '#0284c7', edge: '#bae6fd', guard: '#38bdf8', gem: '#e0f2fe' },
+                9: { blade: '#1c1917', edge: '#ef4444', guard: '#991b1b', gem: '#ff4444' },
+                10: { blade: '#fef9c3', edge: '#ffffff', guard: '#eab308', gem: '#38bdf8' }
+            };
+            const p = palettes[tier] || palettes[1];
+            const wings = tier >= 8 ? `
+                <path d="M22 60 L6 42 L26 52 Z" fill="${p.guard}" stroke="#0f172a" stroke-width="2.5"/>
+                <path d="M78 60 L94 42 L74 52 Z" fill="${p.guard}" stroke="#0f172a" stroke-width="2.5"/>
+            ` : '';
+            const halo = tier === 10 ? `<ellipse cx="50" cy="34" rx="22" ry="5" fill="none" stroke="#fde047" stroke-width="3.5"/>` : '';
+            return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" class="w-full h-full drop-shadow">
+                ${wings}
+                <path d="M40 60 L40 22 L50 8 L60 22 L60 60 Z" fill="${p.blade}" stroke="#0f172a" stroke-width="3.5"/>
+                <path d="M46 58 L46 24 L50 14 L54 24 L54 58 Z" fill="${p.edge}" opacity="0.7"/>
+                ${halo}
+                <path d="M28 58 L50 64 L72 58 L68 68 L50 72 L32 68 Z" fill="${p.guard}" stroke="#0f172a" stroke-width="3"/>
+                <polygon points="50,58 56,64 50,70 44,64" fill="${p.gem}" stroke="#0f172a" stroke-width="2"/>
+                <rect x="46" y="70" width="8" height="16" fill="#451a03" stroke="#0f172a" stroke-width="2.5"/>
+                <circle cx="50" cy="89" r="5" fill="${p.guard}" stroke="#0f172a" stroke-width="2.5"/>
+            </svg>`;
+        }
+
+        // ==========================================
+        // 3. 게임 상태 & 저장/불러오기
+        // ==========================================
+        const DEFAULT_STATE = {
+            level: 1,
+            exp: 0,
+            shards: { light: 0, water: 0, fire: 0 },
+            ownedArmors: [1],
+            ownedSwords: [1],
+            equippedArmor: 1,
+            equippedSword: 1
+        };
+
+        let gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+        let currentTab = 'village';
+        let currentShopCategory = 'armor';
+        let currentUser = null;
+
+        function getAccounts() {
+            try {
+                return JSON.parse(localStorage.getItem('elemental_knight_accounts_v1') || '{}');
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function saveAccounts(accounts) {
+            try {
+                localStorage.setItem('elemental_knight_accounts_v1', JSON.stringify(accounts));
+            } catch (e) {}
+        }
+
+        function handleLogin() {
+            const id = document.getElementById('login-id').value.trim();
+            const pw = document.getElementById('login-pw').value.trim();
+            if (!id || !pw) {
+                showToast('아이디랑 비밀번호를 둘 다 입력해줘!', 'error');
+                return;
+            }
+            const accounts = getAccounts();
+            if (accounts[id]) {
+                if (accounts[id].pw !== pw) {
+                    showToast('비밀번호가 틀렸어! 다시 확인해봐.', 'error');
+                    return;
+                }
+                showToast(`${id}님, 다시 온 걸 환영해!`, 'success');
+            } else {
+                accounts[id] = { pw: pw, data: JSON.parse(JSON.stringify(DEFAULT_STATE)) };
+                saveAccounts(accounts);
+                showToast(`${id} 계정으로 회원가입 완료!`, 'success');
+            }
+            currentUser = id;
+            gameState = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), accounts[id].data || {});
+            gameState.shards = Object.assign({ light: 0, water: 0, fire: 0 }, (accounts[id].data && accounts[id].data.shards) || {});
+            document.getElementById('current-user-label').textContent = currentUser;
+            document.getElementById('login-modal').classList.add('hidden');
+            playSound('buy');
+            updateUI();
+        }
+
+        function handleLogout() {
+            saveGame();
+            currentUser = null;
+            document.getElementById('login-pw').value = '';
+            document.getElementById('login-modal').classList.remove('hidden');
+            showToast('로그아웃됐어!', 'info');
+        }
+
+        function loadGame() {
+            if (!currentUser) return;
+            const accounts = getAccounts();
+            if (accounts[currentUser] && accounts[currentUser].data) {
+                const parsed = accounts[currentUser].data;
+                gameState = Object.assign({}, JSON.parse(JSON.stringify(DEFAULT_STATE)), parsed);
+                gameState.shards = Object.assign({ light: 0, water: 0, fire: 0 }, parsed.shards || {});
+            }
+        }
+
+        function saveGame() {
+            if (!currentUser) return;
+            const accounts = getAccounts();
+            if (!accounts[currentUser]) accounts[currentUser] = { pw: '' };
+            accounts[currentUser].data = gameState;
+            saveAccounts(accounts);
+        }
+
+        function resetSave() {
+            gameState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+            saveGame();
+            updateUI();
+            showToast('데이터를 초기화했어!', 'info');
+        }
+
+        function playSound(type) {
+            try {
+                if (typeof Tone === 'undefined') return;
+                if (Tone.context.state !== 'running') Tone.context.resume();
+                const synth = new Tone.Synth().toDestination();
+                if (type === 'hit') synth.triggerAttackRelease('C4', '32n');
+                else if (type === 'buy') synth.triggerAttackRelease('E5', '16n');
+                else if (type === 'quest') synth.triggerAttackRelease('G5', '8n');
+                else if (type === 'levelup') synth.triggerAttackRelease('C6', '4n');
+            } catch (e) {}
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = {
+                info: 'bg-slate-800/95 border-sky-400 text-sky-200',
+                success: 'bg-emerald-900/95 border-emerald-400 text-emerald-100',
+                error: 'bg-rose-900/95 border-rose-400 text-rose-100'
+            };
+            el.className = `px-4 py-2 rounded-xl border text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${colors[type] || colors.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2000);
+        }
+
+        // ==========================================
+        // 4. 레벨별 퀘스트 목록 생성
+        // ==========================================
+        function getAvailableQuests() {
+            const base = [
+                { id: 'light', name: '빛의 신전 순찰', desc: '빛의 요정들을 처치하고 ✨빛의 조각을 모아!', elem: 'light', reqLv: 1 },
+                { id: 'water', name: '푸른 호수 토벌', desc: '아쿠아 정령들을 처치하고 💧물의 조각을 모아!', elem: 'water', reqLv: 1 },
+                { id: 'fire', name: '화산 협곡 탐험', desc: '화염 임프들을 처치하고 🔥불의 조각을 모아!', elem: 'fire', reqLv: 1 }
+            ];
+            const elems = ['light', 'water', 'fire'];
+            for (let lv = 2; lv <= gameState.level; lv++) {
+                const e = elems[lv % 3];
+                const isBossLv = lv % 10 === 0;
+                base.push({
+                    id: `lv_${lv}`,
+                    name: isBossLv ? `👑 Lv.${lv} 보스 토벌전!` : `Lv.${lv} 심화 사냥터`,
+                    desc: isBossLv ? `거대한 보스가 출현하는 특별 던전!` : `레벨 ${lv} 전용! 조각이 더 많이 나와.`,
+                    elem: e,
+                    reqLv: lv,
+                    isBossQuest: isBossLv
+                });
+            }
+            return base;
+        }
+
+        // ==========================================
+        // 5. UI 렌더링
+        // ==========================================
+        function switchTab(tab) {
+            currentTab = tab;
+            document.getElementById('view-village').classList.toggle('hidden', tab !== 'village');
+            document.getElementById('view-shop').classList.toggle('hidden', tab !== 'shop');
+            document.getElementById('tab-village').className = tab === 'village'
+                ? 'flex-1 py-2.5 rounded-xl font-game text-lg transition bg-sky-600 text-white shadow'
+                : 'flex-1 py-2.5 rounded-xl font-game text-lg transition text-slate-300 hover:bg-slate-700/70';
+            document.getElementById('tab-shop').className = tab === 'shop'
+                ? 'flex-1 py-2.5 rounded-xl font-game text-lg transition bg-amber-600 text-white shadow'
+                : 'flex-1 py-2.5 rounded-xl font-game text-lg transition text-slate-300 hover:bg-slate-700/70';
+            if (tab === 'shop') renderShop();
+        }
+
+        function switchShopCategory(cat) {
+            currentShopCategory = cat;
+            document.getElementById('shop-cat-armor').className = cat === 'armor'
+                ? 'px-4 py-1.5 rounded-lg text-sm font-bold bg-emerald-600 text-white'
+                : 'px-4 py-1.5 rounded-lg text-sm font-bold text-slate-300 hover:bg-slate-800';
+            document.getElementById('shop-cat-sword').className = cat === 'sword'
+                ? 'px-4 py-1.5 rounded-lg text-sm font-bold bg-amber-600 text-white'
+                : 'px-4 py-1.5 rounded-lg text-sm font-bold text-slate-300 hover:bg-slate-800';
+            renderShop();
+        }
+
+        function updateUI() {
+            document.getElementById('shard-light').textContent = gameState.shards.light;
+            document.getElementById('shard-water').textContent = gameState.shards.water;
+            document.getElementById('shard-fire').textContent = gameState.shards.fire;
+
+            const expMax = gameState.level * 50;
+            document.getElementById('hero-level').textContent = gameState.level;
+            document.getElementById('hero-exp').textContent = Math.floor(gameState.exp);
+            document.getElementById('hero-exp-max').textContent = expMax;
+            document.getElementById('hero-exp-bar').style.width = `${Math.min(100, (gameState.exp / expMax) * 100)}%`;
+
+            const armor = ARMOR_DATA.find(x => x.tier === gameState.equippedArmor) || ARMOR_DATA[0];
+            const sword = SWORD_DATA.find(x => x.tier === gameState.equippedSword) || SWORD_DATA[0];
+
+            document.getElementById('preview-helmet').innerHTML = getHelmetSVG(armor.tier);
+            document.getElementById('preview-sword').innerHTML = getSwordSVG(sword.tier);
+            document.getElementById('stat-armor-name').textContent = armor.name;
+            document.getElementById('stat-hp').textContent = armor.power;
+            document.getElementById('stat-sword-name').textContent = sword.name;
+            document.getElementById('stat-atk').textContent = sword.power;
+
+            const setTier = Math.min(armor.tier, sword.tier);
+            const setInfo = SET_DATA.find(x => x.tier === setTier) || SET_DATA[0];
+            document.getElementById('set-name').textContent = setInfo.name;
+            document.getElementById('set-status').textContent = armor.tier === sword.tier ? '세트 완성!' : `${setTier}단계 효과`;
+            document.getElementById('set-skill-1').textContent = setInfo.skill;
+            document.getElementById('set-skill-1-desc').textContent = setInfo.desc;
+            document.getElementById('set-skill-2').textContent = setInfo.extraSkill;
+            document.getElementById('set-skill-2-desc').textContent = setInfo.extraDesc;
+
+            renderQuests();
+            if (currentTab === 'shop') renderShop();
+        }
+
+        function renderQuests() {
+            const container = document.getElementById('quest-list');
+            const quests = getAvailableQuests();
+            container.innerHTML = quests.map(q => {
+                const badge = q.elem === 'light' ? '✨ 빛의 조각' : q.elem === 'water' ? '💧 물의 조각' : '🔥 불의 조각';
+                const border = q.isBossQuest ? 'border-amber-400/80 bg-amber-950/30' : 'border-slate-700 bg-slate-900/70';
+                return `
+                    <div class="${border} border rounded-2xl p-4 flex flex-col justify-between gap-3 card-glow transition">
+                        <div>
+                            <div class="flex items-center justify-between gap-2 mb-1">
+                                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-slate-200">${badge}</span>
+                                <span class="text-[11px] text-slate-400">Lv.${q.reqLv}+</span>
+                            </div>
+                            <h3 class="font-game text-lg text-white">${q.name}</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">${q.desc}</p>
+                        </div>
+                        <button onclick="startBattle('${q.elem}', ${q.reqLv}, ${!!q.isBossQuest})" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white font-bold text-sm shadow transition active:scale-95">
+                            직접 사냥하러 가기! ⚔️
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderShop() {
+            const container = document.getElementById('shop-list');
+            const isArmor = currentShopCategory === 'armor';
+            const list = isArmor ? ARMOR_DATA : SWORD_DATA;
+            const owned = isArmor ? gameState.ownedArmors : gameState.ownedSwords;
+            const equipped = isArmor ? gameState.equippedArmor : gameState.equippedSword;
+
+            container.innerHTML = list.map(item => {
+                const isOwned = owned.includes(item.tier);
+                const isEq = equipped === item.tier;
+                const canBuy = gameState.shards.light >= item.cost.light &&
+                               gameState.shards.water >= item.cost.water &&
+                               gameState.shards.fire >= item.cost.fire;
+                const setInfo = SET_DATA.find(x => x.tier === item.tier);
+
+                let btnHTML = '';
+                if (isEq) {
+                    btnHTML = `<button disabled class="w-full py-2 rounded-xl bg-emerald-700/60 text-emerald-200 font-bold text-xs cursor-default">장착 중</button>`;
+                } else if (isOwned) {
+                    btnHTML = `<button onclick="buyOrEquip('${currentShopCategory}', ${item.tier})" class="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs transition">장착하기</button>`;
+                } else {
+                    btnHTML = `<button onclick="buyOrEquip('${currentShopCategory}', ${item.tier})" class="w-full py-2 rounded-xl ${canBuy ? 'bg-amber-600 hover:bg-amber-500 text-white' : 'bg-slate-700 text-slate-400 cursor-not-allowed'} font-bold text-xs transition">제작하기</button>`;
+                }
+
+                return `
+                    <div class="bg-slate-900/80 border ${isEq ? 'border-emerald-400' : 'border-slate-700'} rounded-2xl p-3 flex flex-col gap-2">
+                        <div class="flex items-center justify-between text-[11px] font-bold">
+                            <span class="px-2 py-0.5 rounded-full bg-slate-800 text-amber-300">${item.tier}단계</span>
+                            <span class="${isArmor ? 'text-emerald-400' : 'text-amber-400'}">${isArmor ? '❤️ HP' : '⚔️ 공격력'} +${item.power}</span>
+                        </div>
+                        <div class="w-20 h-20 mx-auto flex items-center justify-center">
+                            ${isArmor ? getHelmetSVG(item.tier) : getSwordSVG(item.tier)}
+                        </div>
+                        <div class="text-center">
+                            <div class="font-bold text-sm text-white">${item.name}</div>
+                            <div class="text-[10px] text-indigo-300 mt-0.5">${setInfo.name}</div>
+                        </div>
+                        <div class="bg-slate-950/70 rounded-lg p-1.5 text-[10px] text-slate-300 space-y-0.5">
+                            <div class="truncate"><b>1:</b> ${setInfo.skill}</div>
+                            <div class="truncate"><b>2:</b> ${setInfo.extraSkill}</div>
+                        </div>
+                        ${!isOwned ? `
+                        <div class="flex justify-center gap-1.5 text-[10px] font-bold">
+                            <span class="${gameState.shards.light >= item.cost.light ? 'text-amber-300' : 'text-rose-400'}">✨${item.cost.light}</span>
+                            <span class="${gameState.shards.water >= item.cost.water ? 'text-sky-300' : 'text-rose-400'}">💧${item.cost.water}</span>
+                            <span class="${gameState.shards.fire >= item.cost.fire ? 'text-rose-300' : 'text-rose-400'}">🔥${item.cost.fire}</span>
+                        </div>` : '<div class="text-center text-[10px] text-emerald-400 font-bold">보유 중</div>'}
+                        ${btnHTML}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function buyOrEquip(cat, tier) {
+            const isArmor = cat === 'armor';
+            const list = isArmor ? ARMOR_DATA : SWORD_DATA;
+            const owned = isArmor ? gameState.ownedArmors : gameState.ownedSwords;
+            const item = list.find(x => x.tier === tier);
+            if (!item) return;
+
+            if (!owned.includes(tier)) {
+                if (gameState.shards.light < item.cost.light ||
+                    gameState.shards.water < item.cost.water ||
+                    gameState.shards.fire < item.cost.fire) {
+                    showToast('조각이 부족해! 사냥터에서 더 모아와.', 'error');
+                    return;
+                }
+                gameState.shards.light -= item.cost.light;
+                gameState.shards.water -= item.cost.water;
+                gameState.shards.fire -= item.cost.fire;
+                owned.push(tier);
+                playSound('buy');
+                showToast(`${item.name} 제작 완료!`, 'success');
+            }
+
+            if (isArmor) gameState.equippedArmor = tier;
+            else gameState.equippedSword = tier;
+
+            saveGame();
+            updateUI();
+        }
+
+        // ==========================================
+        // 6. 실시간 미니 액션 사냥터
+        // ==========================================
+        let battleRAF = null;
+        let battleElem = 'light';
+        let battleQuestLv = 1;
+        let battleBossQuest = false;
+        let heroHelmetImg = new Image();
+        let heroSwordImg = new Image();
+
+        let battleState = {
+            running: false,
+            wave: 1,
+            kills: 0,
+            earned: { light: 0, water: 0, fire: 0 },
+            hp: 5,
+            maxHp: 5,
+            hero: { x: 120, y: 150, dir: 1, atkTimer: 0, skillTimer: 0 },
+            enemies: [],
+            effects: [],
+            projectiles: [],
+            buffs: { speed: 0, shield: 0, invuln: 0, gold: 0, atkBoost: 0, blockOne: false },
+            keys: { left: false, right: false, up: false, down: false },
+            attackCooldown: 0,
+            skill1Cooldown: 0,
+            skill2Cooldown: 0
+        };
+
+        function loadBattleSprites() {
+            const hSvg = getHelmetSVG(gameState.equippedArmor);
+            const sSvg = getSwordSVG(gameState.equippedSword);
+            heroHelmetImg = new Image();
+            heroSwordImg = new Image();
+            heroHelmetImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(hSvg);
+            heroSwordImg.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sSvg);
+        }
+
+        function startBattle(elem, reqLv = 1, isBossQuest = false) {
+            battleElem = elem;
+            battleQuestLv = reqLv;
+            battleBossQuest = isBossQuest;
+            loadBattleSprites();
+
+            const modal = document.getElementById('battle-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const canvas = document.getElementById('battle-canvas');
+            const rect = canvas.parentElement.getBoundingClientRect();
+            canvas.width = Math.max(300, rect.width);
+            canvas.height = Math.max(240, rect.height);
+
+            const armor = ARMOR_DATA.find(x => x.tier === gameState.equippedArmor) || ARMOR_DATA[0];
+
+            battleState = {
+                running: true,
+                wave: 1,
+                kills: 0,
+                earned: { light: 0, water: 0, fire: 0 },
+                hp: armor.power,
+                maxHp: armor.power,
+                hero: { x: canvas.width * 0.25, y: canvas.height * 0.5, dir: 1, atkTimer: 0, skillTimer: 0 },
+                enemies: [],
+                effects: [],
+                projectiles: [],
+                buffs: { speed: 0, shield: 0, invuln: 0, gold: 0, atkBoost: 0, blockOne: false },
+                keys: { left: false, right: false, up: false, down: false },
+                attackCooldown: 0,
+                skill1Cooldown: 0,
+                skill2Cooldown: 0
+            };
+
+            spawnWave(1);
+            updateBattleHUD();
+            if (battleRAF) cancelAnimationFrame(battleRAF);
+            battleLoop();
+        }
+
+        function showWaveBanner(text) {
+            const b = document.getElementById('battle-wave-banner');
+            b.textContent = text;
+            b.style.opacity = '1';
+            setTimeout(() => { b.style.opacity = '0'; }, 1200);
+        }
+
+        function spawnWave(waveNum) {
+            const canvas = document.getElementById('battle-canvas');
+            const w = canvas.width, h = canvas.height;
+            battleState.wave = waveNum;
+            const isBossWave = battleBossQuest || (waveNum % 10 === 0);
+            const count = isBossWave ? 1 : Math.min(8, 3 + Math.floor(waveNum * 0.8));
+
+            showWaveBanner(isBossWave ? `👑 BOSS WAVE ${waveNum}!` : `WAVE ${waveNum}`);
+
+            const baseHp = 8 + (battleQuestLv - 1) * 6 + (waveNum - 1) * 4;
+            for (let i = 0; i < count; i++) {
+                const elem = battleElem;
+                const radius = isBossWave ? 30 : 18;
+                // 사방(상/하/좌/우) 중 랜덤한 곳에서 스폰
+                const side = Math.floor(Math.random() * 4);
+                let sx = 40, sy = 40;
+                if (side === 0) { // 위
+                    sx = 30 + Math.random() * (w - 60);
+                    sy = -10;
+                } else if (side === 1) { // 아래
+                    sx = 30 + Math.random() * (w - 60);
+                    sy = h + 10;
+                } else if (side === 2) { // 왼쪽
+                    sx = -10;
+                    sy = 30 + Math.random() * (h - 60);
+                } else { // 오른쪽
+                    sx = w + 10;
+                    sy = 30 + Math.random() * (h - 60);
+                }
+                battleState.enemies.push({
+                    x: sx,
+                    y: sy,
+                    elem: elem,
+                    isBoss: isBossWave,
+                    radius: radius,
+                    hp: isBossWave ? baseHp * 5 : baseHp,
+                    maxHp: isBossWave ? baseHp * 5 : baseHp,
+                    speed: isBossWave ? 0.9 : 1.15 + Math.random() * 0.45,
+                    hitFlash: 0,
+                    freeze: 0,
+                    burn: 0
+                });
+            }
+        }
+
+        function exitBattle() {
+            battleState.running = false;
+            if (battleRAF) cancelAnimationFrame(battleRAF);
+            document.getElementById('battle-modal').classList.add('hidden');
+            document.getElementById('battle-modal').classList.remove('flex');
+
+            const e = battleState.earned;
+            if (e.light > 0 || e.water > 0 || e.fire > 0) {
+                gameState.shards.light += e.light;
+                gameState.shards.water += e.water;
+                gameState.shards.fire += e.fire;
+                saveGame();
+                updateUI();
+                showToast(`보상 획득! ✨${e.light} 💧${e.water} 🔥${e.fire}`, 'success');
+                playSound('quest');
+            } else {
+                updateUI();
+            }
+        }
+
+        function gainExp(amount) {
+            gameState.exp += amount;
+            let req = gameState.level * 50;
+            while (gameState.exp >= req) {
+                gameState.exp -= req;
+                gameState.level++;
+                req = gameState.level * 50;
+                playSound('levelup');
+                showToast(`🎉 레벨업! Lv.${gameState.level} 달성! (새 퀘스트 오픈)`, 'success');
+            }
+        }
+
+        function setKey(k, v) {
+            battleState.keys[k] = v;
+        }
+
+        function triggerBattleAttack() {
+            if (!battleState.running || battleState.attackCooldown > 0) return;
+            battleState.attackCooldown = 30; // 60fps 기준 0.5초 쿨타임
+            playSound('hit');
+            battleState.hero.atkTimer = 10;
+            const sword = SWORD_DATA.find(x => x.tier === gameState.equippedSword) || SWORD_DATA[0];
+            const atkMult = (battleState.buffs.invuln > 0 ? 2 : 1) * (battleState.buffs.atkBoost > 0 ? 1.5 : 1);
+            const dmg = sword.power * atkMult;
+            const hx = battleState.hero.x + battleState.hero.dir * 34;
+            const hy = battleState.hero.y;
+            battleState.effects.push({ x: hx, y: hy, r: 28, color: '#fef08a', life: 10, maxLife: 10 });
+
+            battleState.enemies.forEach(e => {
+                const dist = Math.hypot(e.x - hx, e.y - hy);
+                if (dist < 38 + (e.radius || 18)) {
+                    e.hp -= dmg;
+                    e.hitFlash = 6;
+                    e.x += battleState.hero.dir * 14;
+                }
+            });
+        }
+
+        function triggerBattleSkill1() {
+            if (!battleState.running || battleState.skill1Cooldown > 0) return;
+            playSound('buy');
+            const tier = Math.min(gameState.equippedArmor, gameState.equippedSword);
+            const setInfo = SET_DATA.find(x => x.tier === tier) || SET_DATA[0];
+            const sword = SWORD_DATA.find(x => x.tier === gameState.equippedSword) || SWORD_DATA[0];
+            const atkMult = (battleState.buffs.invuln > 0 ? 2 : 1) * (battleState.buffs.atkBoost > 0 ? 1.5 : 1);
+            const baseDmg = sword.power * atkMult;
+            const hx = battleState.hero.x, hy = battleState.hero.y, dir = battleState.hero.dir;
+
+            battleState.skill1Cooldown = 180;
+            battleState.hero.skillTimer = 25;
+            showToast(`${setInfo.skill}!`, 'info');
+
+            switch (tier) {
+                case 1:
+                    battleState.effects.push({ x: hx + dir * 36, y: hy, r: 42, color: '#facc15', life: 14, maxLife: 14 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - (hx + dir * 36), e.y - hy) < 52 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 1.5; e.hitFlash = 8;
+                        }
+                    });
+                    break;
+                case 2:
+                    battleState.buffs.shield = 180;
+                    battleState.effects.push({ x: hx, y: hy, r: 48, color: '#38bdf8', life: 20, maxLife: 20 });
+                    break;
+                case 3:
+                    battleState.effects.push({ x: hx + dir * 40, y: hy, r: 48, color: '#cbd5e1', life: 15, maxLife: 15 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - (hx + dir * 40), e.y - hy) < 60 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 2; e.hitFlash = 10; e.x += dir * 55;
+                        }
+                    });
+                    break;
+                case 4:
+                    battleState.projectiles.push({ x: hx + dir * 20, y: hy, vx: dir * 7.5, vy: 0, r: 16, dmg: baseDmg * 2.5, color: '#f8fafc', life: 60 });
+                    break;
+                case 5:
+                    battleState.effects.push({ x: hx, y: hy, r: 95, color: '#fbbf24', life: 22, maxLife: 22 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - hx, e.y - hy) < 100 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 3; e.hitFlash = 12;
+                        }
+                    });
+                    break;
+                case 6:
+                    battleState.buffs.atkBoost = 300;
+                    battleState.buffs.shield = 300;
+                    battleState.effects.push({ x: hx, y: hy, r: 65, color: '#f59e0b', life: 22, maxLife: 22 });
+                    break;
+                case 7:
+                    battleState.effects.push({ x: hx, y: hy, r: 110, color: '#a855f7', life: 24, maxLife: 24 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - hx, e.y - hy) < 115 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 3.5; e.hitFlash = 12;
+                        }
+                    });
+                    break;
+                case 8:
+                    battleState.projectiles.push({ x: hx + dir * 24, y: hy, vx: dir * 6.5, vy: 0, r: 24, dmg: baseDmg * 3, color: '#38bdf8', freeze: 120, life: 55 });
+                    break;
+                case 9:
+                    battleState.projectiles.push({ x: hx + dir * 24, y: hy, vx: dir * 7, vy: 0, r: 28, dmg: baseDmg * 5, color: '#ef4444', burn: 180, life: 60 });
+                    break;
+                case 10:
+                    battleState.enemies.forEach(e => {
+                        e.hp -= baseDmg * 8; e.hitFlash = 16;
+                        battleState.effects.push({ x: e.x, y: e.y, r: 58, color: '#fef08a', life: 24, maxLife: 24 });
+                    });
+                    break;
+            }
+        }
+
+        function triggerBattleSkill2() {
+            if (!battleState.running || battleState.skill2Cooldown > 0) return;
+            playSound('quest');
+            const tier = Math.min(gameState.equippedArmor, gameState.equippedSword);
+            const setInfo = SET_DATA.find(x => x.tier === tier) || SET_DATA[0];
+            const sword = SWORD_DATA.find(x => x.tier === gameState.equippedSword) || SWORD_DATA[0];
+            const atkMult = (battleState.buffs.invuln > 0 ? 2 : 1) * (battleState.buffs.atkBoost > 0 ? 1.5 : 1);
+            const baseDmg = sword.power * atkMult;
+            const hx = battleState.hero.x, hy = battleState.hero.y, dir = battleState.hero.dir;
+            const canvas = document.getElementById('battle-canvas');
+
+            battleState.skill2Cooldown = 240;
+            showToast(`${setInfo.extraSkill}!`, 'info');
+
+            switch (tier) {
+                case 1:
+                    battleState.buffs.speed = 180;
+                    battleState.effects.push({ x: hx, y: hy, r: 36, color: '#94a3b8', life: 16, maxLife: 16 });
+                    break;
+                case 2:
+                    battleState.buffs.shield = 240;
+                    battleState.hp = Math.min(battleState.maxHp, battleState.hp + Math.ceil(battleState.maxHp * 0.2));
+                    battleState.effects.push({ x: hx, y: hy, r: 44, color: '#60a5fa', life: 18, maxLife: 18 });
+                    break;
+                case 3:
+                    battleState.hero.x = Math.max(24, Math.min(canvas.width - 24, hx + dir * 95));
+                    battleState.effects.push({ x: battleState.hero.x, y: hy, r: 48, color: '#cbd5e1', life: 16, maxLife: 16 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - battleState.hero.x, e.y - hy) < 58 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 1.8; e.hitFlash = 10;
+                        }
+                    });
+                    break;
+                case 4:
+                    if (battleState.enemies.length > 0) {
+                        const target = battleState.enemies[0];
+                        battleState.hero.x = Math.max(24, Math.min(canvas.width - 24, target.x - dir * 32));
+                        battleState.hero.y = target.y;
+                        target.hp -= baseDmg * 2.2; target.hitFlash = 12;
+                        battleState.effects.push({ x: target.x, y: target.y, r: 50, color: '#e2e8f0', life: 16, maxLife: 16 });
+                    }
+                    break;
+                case 5:
+                    battleState.buffs.gold = 300;
+                    battleState.effects.push({ x: hx, y: hy, r: 55, color: '#fde047', life: 20, maxLife: 20 });
+                    break;
+                case 6:
+                    battleState.buffs.blockOne = true;
+                    battleState.effects.push({ x: hx, y: hy, r: 52, color: '#fbbf24', life: 20, maxLife: 20 });
+                    break;
+                case 7:
+                    battleState.effects.push({ x: hx, y: hy, r: 80, color: '#c084fc', life: 20, maxLife: 20 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - hx, e.y - hy) < 90 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 2; e.hitFlash = 10;
+                        }
+                    });
+                    battleState.hp = Math.min(battleState.maxHp, battleState.hp + Math.ceil(battleState.maxHp * 0.35));
+                    break;
+                case 8:
+                    battleState.effects.push({ x: hx, y: hy, r: 105, color: '#7dd3fc', life: 22, maxLife: 22 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - hx, e.y - hy) < 110 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 2.5; e.hitFlash = 10; e.freeze = 90;
+                        }
+                    });
+                    break;
+                case 9:
+                    battleState.effects.push({ x: hx, y: hy, r: 120, color: '#f97316', life: 24, maxLife: 24 });
+                    battleState.enemies.forEach(e => {
+                        if (Math.hypot(e.x - hx, e.y - hy) < 125 + (e.radius || 18)) {
+                            e.hp -= baseDmg * 4; e.hitFlash = 12; e.burn = 180;
+                        }
+                    });
+                    break;
+                case 10:
+                    battleState.buffs.invuln = 300;
+                    battleState.effects.push({ x: hx, y: hy, r: 90, color: '#fef9c3', life: 26, maxLife: 26 });
+                    break;
+            }
+        }
+
+        function updateBattleHUD() {
+            const pct = Math.max(0, Math.min(100, (battleState.hp / battleState.maxHp) * 100));
+            const bar = document.getElementById('bt-hp-bar');
+            bar.style.width = `${pct}%`;
+            bar.className = `h-full transition-all duration-150 ${pct > 50 ? 'bg-emerald-500' : pct > 25 ? 'bg-amber-400' : 'bg-rose-500'}`;
+            document.getElementById('bt-hp-text').textContent = `${Math.max(0, Math.ceil(battleState.hp))} / ${battleState.maxHp}`;
+            document.getElementById('bt-wave').textContent = battleState.wave;
+            document.getElementById('bt-r-light').textContent = battleState.earned.light;
+            document.getElementById('bt-r-water').textContent = battleState.earned.water;
+            document.getElementById('bt-r-fire').textContent = battleState.earned.fire;
+            document.getElementById('bt-kills').textContent = battleState.kills;
+
+            document.getElementById('cd-skill-1').textContent = battleState.skill1Cooldown > 0 ? `${(battleState.skill1Cooldown / 60).toFixed(1)}s` : '준비됨';
+            document.getElementById('cd-skill-2').textContent = battleState.skill2Cooldown > 0 ? `${(battleState.skill2Cooldown / 60).toFixed(1)}s` : '준비됨';
+        }
+
+        function drawMonster(ctx, e) {
+            ctx.save();
+            ctx.translate(e.x, e.y);
+            const r = e.radius || 18;
+            if (e.hitFlash > 0) ctx.filter = 'brightness(2)';
+            if (e.freeze > 0) ctx.filter = 'hue-rotate(170deg) brightness(1.3)';
+
+            if (e.elem === 'light') {
+                // 빛의 요정 (날개 + 헤일로)
+                ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.5;
+                ctx.beginPath(); ctx.ellipse(0, -r - 6, r * 0.7, 4, 0, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = '#fef9c3';
+                ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(-r - 12, -10); ctx.lineTo(-r - 4, 10); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(r, 0); ctx.lineTo(r + 12, -10); ctx.lineTo(r + 4, 10); ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            } else if (e.elem === 'water') {
+                // 아쿠아 정령 (물방울 형태)
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.moveTo(0, -r - 8);
+                ctx.quadraticCurveTo(r + 6, 0, 0, r);
+                ctx.quadraticCurveTo(-r - 6, 0, 0, -r - 8);
+                ctx.fill();
+            } else {
+                // 화염 임프 (뿔 + 불꽃)
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath(); ctx.moveTo(-r * 0.6, -r * 0.5); ctx.lineTo(-r * 0.9, -r - 10); ctx.lineTo(-2, -r * 0.7); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(r * 0.6, -r * 0.5); ctx.lineTo(r * 0.9, -r - 10); ctx.lineTo(2, -r * 0.7); ctx.fill();
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+            }
+
+            if (e.isBoss) {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath(); ctx.moveTo(-14, -r + 2); ctx.lineTo(-10, -r - 14); ctx.lineTo(0, -r - 4); ctx.lineTo(10, -r - 14); ctx.lineTo(14, -r + 2); ctx.closePath(); ctx.fill();
+            }
+
+            // 눈
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-6, -3, 4, 6);
+            ctx.fillRect(2, -3, 4, 6);
+            ctx.restore();
+
+            // 몬스터 HP 바
+            const bw = r * 2;
+            ctx.fillStyle = 'rgba(0,0,0,0.6)';
+            ctx.fillRect(e.x - bw / 2, e.y - r - 18, bw, 5);
+            ctx.fillStyle = e.isBoss ? '#f59e0b' : '#ef4444';
+            ctx.fillRect(e.x - bw / 2, e.y - r - 18, bw * Math.max(0, e.hp / e.maxHp), 5);
+        }
+
+        function battleLoop() {
+            if (!battleState.running) return;
+            const canvas = document.getElementById('battle-canvas');
+            const ctx = canvas.getContext('2d');
+            const w = canvas.width, h = canvas.height;
+
+            ctx.clearRect(0, 0, w, h);
+
+            // 이동
+            const speed = battleState.buffs.speed > 0 ? 5.0 : 3.8;
+            const hero = battleState.hero;
+            if (battleState.keys.left) { hero.x -= speed; hero.dir = -1; }
+            if (battleState.keys.right) { hero.x += speed; hero.dir = 1; }
+            if (battleState.keys.up) hero.y -= speed;
+            if (battleState.keys.down) hero.y += speed;
+            hero.x = Math.max(24, Math.min(w - 24, hero.x));
+            hero.y = Math.max(30, Math.min(h - 24, hero.y));
+
+            if (hero.atkTimer > 0) hero.atkTimer--;
+            if (hero.skillTimer > 0) hero.skillTimer--;
+            if (battleState.attackCooldown > 0) battleState.attackCooldown--;
+            if (battleState.skill1Cooldown > 0) battleState.skill1Cooldown--;
+            if (battleState.skill2Cooldown > 0) battleState.skill2Cooldown--;
+            if (battleState.buffs.speed > 0) battleState.buffs.speed--;
+            if (battleState.buffs.shield > 0) battleState.buffs.shield--;
+            if (battleState.buffs.invuln > 0) battleState.buffs.invuln--;
+            if (battleState.buffs.gold > 0) battleState.buffs.gold--;
+            if (battleState.buffs.atkBoost > 0) battleState.buffs.atkBoost--;
+
+            // 버프 오라
+            if (battleState.buffs.invuln > 0) {
+                ctx.save(); ctx.strokeStyle = '#fef08a'; ctx.lineWidth = 4;
+                ctx.beginPath(); ctx.arc(hero.x, hero.y, 28, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+            } else if (battleState.buffs.blockOne || battleState.buffs.shield > 0) {
+                ctx.save(); ctx.strokeStyle = battleState.buffs.blockOne ? '#fbbf24' : '#38bdf8'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(hero.x, hero.y, 25, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+            }
+
+            // 플레이어 그리기 (원본 SVG 이미지 그대로 유지)
+            ctx.save();
+            ctx.translate(hero.x, hero.y);
+            ctx.scale(hero.dir, 1);
+            if (heroHelmetImg.complete && heroHelmetImg.naturalWidth > 0) {
+                ctx.drawImage(heroHelmetImg, -24, -24, 48, 48);
+            }
+            ctx.save();
+            ctx.translate(16, 4);
+            if (hero.atkTimer > 0) ctx.rotate(0.8);
+            if (heroSwordImg.complete && heroSwordImg.naturalWidth > 0) {
+                ctx.drawImage(heroSwordImg, -14, -28, 32, 36);
+            }
+            ctx.restore();
+            ctx.restore();
+
+            // 이펙트
+            for (let i = battleState.effects.length - 1; i >= 0; i--) {
+                const ef = battleState.effects[i];
+                ctx.save();
+                ctx.globalAlpha = ef.life / ef.maxLife;
+                ctx.fillStyle = ef.color;
+                ctx.beginPath();
+                ctx.arc(ef.x, ef.y, ef.r * (1.2 - (ef.life / ef.maxLife) * 0.4), 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+                ef.life--;
+                if (ef.life <= 0) battleState.effects.splice(i, 1);
+            }
+
+            // 투사체
+            for (let i = battleState.projectiles.length - 1; i >= 0; i--) {
+                const p = battleState.projectiles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life--;
+                ctx.save();
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 12;
+                ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+                ctx.restore();
+
+                let hit = false;
+                battleState.enemies.forEach(e => {
+                    if (Math.hypot(e.x - p.x, e.y - p.y) < p.r + (e.radius || 18)) {
+                        e.hp -= p.dmg;
+                        e.hitFlash = 10;
+                        if (p.freeze) e.freeze = p.freeze;
+                        if (p.burn) e.burn = p.burn;
+                        hit = true;
+                    }
+                });
+                if (hit || p.life <= 0 || p.x < -40 || p.x > w + 40) battleState.projectiles.splice(i, 1);
+            }
+
+            // 몬스터 업데이트 & 처치
+            for (let i = battleState.enemies.length - 1; i >= 0; i--) {
+                const e = battleState.enemies[i];
+                if (e.hitFlash > 0) e.hitFlash--;
+                if (e.burn > 0) { e.hp -= 0.15; e.burn--; }
+                if (e.freeze > 0) {
+                    e.freeze--;
+                } else {
+                    const dx = hero.x - e.x, dy = hero.y - e.y;
+                    const dist = Math.hypot(dx, dy) || 1;
+                    e.x += (dx / dist) * e.speed;
+                    e.y += (dy / dist) * e.speed;
+                }
+
+                const distHero = Math.hypot(hero.x - e.x, hero.y - e.y);
+                if (distHero < (e.radius || 18) + 12) {
+                    if (battleState.buffs.invuln > 0) {
+                        // 무적
+                    } else if (battleState.buffs.blockOne) {
+                        battleState.buffs.blockOne = false;
+                        showToast('👑 왕의 방패로 피해를 막았어!', 'info');
+                    } else {
+                        const elemDmg = e.elem === 'light' ? 0.03 : e.elem === 'water' ? 0.05 : 0.08;
+                        let rawDmg = (e.isBoss ? 0.15 : elemDmg) * (1 + (battleState.wave - 1) * 0.1);
+                        if (battleState.buffs.shield > 0) rawDmg *= 0.7;
+                        battleState.hp -= rawDmg;
+                    }
+                }
+
+                drawMonster(ctx, e);
+
+                if (e.hp <= 0) {
+                    battleState.enemies.splice(i, 1);
+                    battleState.kills++;
+                    const shardGain = (e.isBoss ? 4 : 1) + (battleState.buffs.gold > 0 ? 1 : 0);
+                    if (e.elem === 'light') battleState.earned.light += shardGain;
+                    else if (e.elem === 'water') battleState.earned.water += shardGain;
+                    else battleState.earned.fire += shardGain;
+                    gainExp(e.isBoss ? 35 : 10);
+                }
+            }
+
+            if (battleState.enemies.length === 0) {
+                spawnWave(battleState.wave + 1);
+            }
+
+            updateBattleHUD();
+
+            if (battleState.hp <= 0) {
+                showToast('쓰러졌어! 모은 조각은 챙겨서 돌아갈게.', 'error');
+                exitBattle();
+                return;
+            }
+
+            battleRAF = requestAnimationFrame(battleLoop);
+        }
+
+        // 키보드 입력
+        window.addEventListener('keydown', e => {
+            if (!battleState.running) return;
+            const k = e.key.toLowerCase();
+            if (k === 'arrowleft' || k === 'a') setKey('left', true);
+            if (k === 'arrowright' || k === 'd') setKey('right', true);
+            if (k === 'arrowup' || k === 'w') setKey('up', true);
+            if (k === 'arrowdown' || k === 's') setKey('down', true);
+            if (e.code === 'Space') { e.preventDefault(); triggerBattleAttack(); }
+            if (k === '1') triggerBattleSkill1();
+            if (k === '2') triggerBattleSkill2();
+        });
+        window.addEventListener('keyup', e => {
+            const k = e.key.toLowerCase();
+            if (k === 'arrowleft' || k === 'a') setKey('left', false);
+            if (k === 'arrowright' || k === 'd') setKey('right', false);
+            if (k === 'arrowup' || k === 'w') setKey('up', false);
+            if (k === 'arrowdown' || k === 's') setKey('down', false);
+        });
+
+        window.onload = function () {
+            updateUI();
+        };
+    </script>
+</body>
+</html>
